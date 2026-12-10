@@ -1,3 +1,4 @@
+import { CATEGORY_CHOICES_PATH } from '../queryPolicy'
 import { useState, type FormEvent } from 'react'
 import { ArrowLeft, Copy, ExternalLink, Lightbulb, Plus, Sparkles, Star, Trash2 } from 'lucide-react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -18,7 +19,7 @@ export function IdeasPage() {
   const query=new URLSearchParams(params)
   query.set('page',page)
   query.set('limit','24')
-  const categories=useStudio<Category[]>('/categories')
+  const categories=useStudio<Category[]>(CATEGORY_CHOICES_PATH)
   const result=useStudio<ListResult<Idea>>('/ideas?'+query.toString())
   const notify=useToast()
   function filter(key:string,value:string) {
@@ -156,7 +157,7 @@ export function IdeaEditor() {
   const {id}=useParams()
   const [params]=useSearchParams()
   const item=useStudio<Idea>('/ideas/'+id,!!id)
-  const categories=useStudio<Category[]>('/categories')
+  const categories=useStudio<Category[]>(CATEGORY_CHOICES_PATH)
   if(id && !item.data) return <div className="page"><Link className="btn ghost" to="/ideas"><Lightbulb size={16}/>К идеям</Link><LoadState pending={item.isPending} error={item.error}/></div>
   return <IdeaFormPage key={id ?? 'new'} item={item.data} categories={categories.data || []} category={params.get('category_id') || ''}/>
 }

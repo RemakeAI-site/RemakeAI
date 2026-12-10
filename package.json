@@ -13,7 +13,7 @@
     "lint": "eslint .",
     "db:migrate": "wrangler d1 migrations apply remake-ai-studio --local",
     "db:seed": "wrangler d1 execute remake-ai-studio --local --file database/seeds/initial.sql",
-    "test": "node --test tests/unit.test.mjs",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "test:integration": "node scripts/test-local.mjs",
     "test:e2e": "node scripts/test-local.mjs --e2e",
     "backup": "node scripts/backup.mjs"

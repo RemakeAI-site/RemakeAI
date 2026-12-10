@@ -163,8 +163,8 @@ export function SettingsPage() {
   const settings = useStudio<StudioSettings>("/settings");
   const statuses = useStudio<Status[]>("/statuses");
   const system = useStudio<SystemData>("/system", false);
-  const categories = useStudio<Category[]>("/categories");
   const [group, setGroup] = useState<SettingGroup>("appearance");
+  const categories = useStudio<Category[]>("/categories", group === "categories");
   const [patch, setPatch] = useState<Partial<StudioSettings>>({});
   const [progress, setProgress] = useState<number | null>(null);
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);

@@ -1,3 +1,4 @@
+import { CATEGORY_CHOICES_PATH } from '../queryPolicy'
 import { useMemo, useState, type FormEvent } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Clock3 } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -82,7 +83,7 @@ function Reschedule({ item, day, timezone, onClose }: { item?: Publication; day:
 export function CalendarPage() {
   const settings = useStudio<StudioSettings>("/settings");
   const statuses = useStudio<Status[]>("/statuses");
-  const categories = useStudio<Category[]>("/categories");
+  const categories = useStudio<Category[]>(CATEGORY_CHOICES_PATH);
   const timezone = settings.data?.timezone ?? "Europe/Minsk";
   const today = dateKey(new Date(), timezone);
   const [anchorChoice, setAnchor] = useState<string | null>(null);

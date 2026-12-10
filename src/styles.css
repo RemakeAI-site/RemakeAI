@@ -292,3 +292,6 @@ th { color: var(--muted); }
 .notice .link-action { color: inherit; display: inline; text-decoration: underline; }
 .section-heading h2 { overflow-wrap: anywhere; }
 @media (pointer: coarse) { .media-card .btn { min-height: 42px; width: 42px; } }
+
+.top-refresh { min-width: 39px; min-height: 39px; }
+@media (max-width: 520px) { .topbar .top-add { display: none; } }

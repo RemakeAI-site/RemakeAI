@@ -1,3 +1,4 @@
+import { CATEGORY_CHOICES_PATH } from '../queryPolicy'
 import { useState } from "react";
 import { Archive, ArrowUpRight, Check, ChevronLeft, ChevronRight, Film, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -34,9 +35,9 @@ export function ArchivePage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
   const settings = useStudio<StudioSettings>("/settings");
-  const categories = useStudio<Category[]>("/categories");
+  const categories = useStudio<Category[]>(CATEGORY_CHOICES_PATH);
   const statuses = useStudio<Status[]>("/statuses");
-  const cleanup = useStudio<{ limit: number; items: Publication[] }>("/system/archive", true, 15_000);
+  const cleanup = useStudio<{ limit: number; items: Publication[] }>("/system/archive", true, false);
   const params = new URLSearchParams({ archived: "1", page: String(page), limit: "18", sort: "updated" });
   if (search) params.set("q", search);
   if (categoryId) params.set("category_id", categoryId);

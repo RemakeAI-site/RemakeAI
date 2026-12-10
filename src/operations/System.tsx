@@ -44,7 +44,7 @@ function CheckDetail({ check }: { check?: boolean | string | DiagnosticsCheck })
 }
 
 export function SystemPage() {
-  const system = useStudio<SystemData>("/system", true, 60_000);
+  const system = useStudio<SystemData>("/system", true, false);
   const settings = useStudio<StudioSettings>("/settings");
   const [result, setResult] = useState<{ database?: SystemData["database"]; storage?: SystemData["storage"] } | null>(null);
   const [diagnosing, setDiagnosing] = useState(false);

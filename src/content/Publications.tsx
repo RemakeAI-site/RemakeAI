@@ -1,3 +1,4 @@
+import { CATEGORY_CHOICES_PATH } from '../queryPolicy'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowLeft, CalendarDays, ChevronDown, Clapperboard, Columns3, Copy, ExternalLink, Grid2X2, LayoutList, ListFilter, Plus, Star, Trash2 } from 'lucide-react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -33,7 +34,7 @@ export function PublicationsPage({ready=false}: {ready?:boolean}) {
   const [busy,setBusy] = useState(false)
   const [bulkAction,setBulkAction] = useState('status')
   const [destination,setDestination] = useState('')
-  const categories = useStudio<Category[]>('/categories')
+  const categories = useStudio<Category[]>(CATEGORY_CHOICES_PATH)
   const statuses = useStudio<Status[]>('/statuses')
   const settings = useStudio<Settings>('/settings')
   const notify = useToast()
@@ -273,7 +274,7 @@ export function PublicationEditor() {
   const [params]=useSearchParams()
   const item=useStudio<Publication>('/publications/'+id,!!id)
   const statuses=useStudio<Status[]>('/statuses')
-  const categories=useStudio<Category[]>('/categories')
+  const categories=useStudio<Category[]>(CATEGORY_CHOICES_PATH)
   const settings=useStudio<Settings>('/settings')
   const definitions=useStudio<CustomField[]>('/custom-fields')
   if(id && !item.data) return <div className="page"><Link className="btn ghost" to="/publications"><Clapperboard size={16}/>К публикациям</Link><LoadState pending={item.isPending} error={item.error}/></div>

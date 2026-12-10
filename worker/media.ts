@@ -96,9 +96,7 @@ function quota(c: Context) {
 }
 
 const quotaSql = `(
-  COALESCE((SELECT SUM(file_size+preview_size) FROM media_assets),0) +
-  COALESCE((SELECT SUM(file_size) FROM upload_sessions WHERE status!='done'),0)
-  + COALESCE((SELECT SUM(size) FROM preview_uploads),0)
+  (SELECT used_bytes FROM studio_storage_quota WHERE id=1)
   + ? <= MIN(?,COALESCE(CAST((SELECT json_extract(value,'$.storage_limit') FROM app_settings WHERE key='studio') AS INTEGER),?))
 )`;
 

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { activity, body, fail, id, json, now, type Context } from './core';
 import { coverReferences } from './media';
+import { categoryCountsSql } from './categoryCounts';
 
 type Value = string | number | null;
 type Row = Record<string, unknown>;
@@ -190,28 +191,17 @@ function pathFor(category: Category, byId: Map<string, Category>): string[] {
 }
 
 async function listCategories(c: Context) {
+  const includeCounts = c.url.searchParams.get('counts') !== '0';
   const [all, counts, settings] = await Promise.all([
     rows<Category>(c, `SELECT * FROM categories WHERE ${visible} ORDER BY sort_order, name, id`),
-    rows<CategoryCounts>(c, `WITH RECURSIVE closure(root_id, category_id) AS (
-      SELECT id, id FROM categories WHERE deleted_at IS NULL
-      UNION
-      SELECT closure.root_id, child.id FROM closure JOIN categories AS child ON child.parent_id = closure.category_id WHERE child.deleted_at IS NULL
-    ), publication_counts AS (
-      SELECT closure.root_id, count(p.id) AS total_count,
-        count(p.id) FILTER (WHERE ${readySql}) AS ready_count,
-        count(p.id) FILTER (WHERE ${publishedSql}) AS published_count
-      FROM closure LEFT JOIN publications AS p ON p.category_id = closure.category_id AND p.deleted_at IS NULL GROUP BY closure.root_id
-    ), idea_counts AS (
-      SELECT closure.root_id, count(i.id) AS idea_count
-      FROM closure LEFT JOIN ideas AS i ON i.category_id = closure.category_id AND i.deleted_at IS NULL GROUP BY closure.root_id
-    ) SELECT c.root_id AS id,c.ready_count,c.total_count,c.published_count,i.idea_count
-      FROM publication_counts AS c JOIN idea_counts AS i ON i.root_id = c.root_id`),
-    readSettings(c),
+    includeCounts ? rows<CategoryCounts>(c, categoryCountsSql) : [],
+    includeCounts ? readSettings(c) : undefined,
   ]);
   const byId = new Map(all.map((item) => [item.id, item]));
   const countById = new Map(counts.map((item) => [item.id, item]));
   const q = queryText(c);
   return all.filter((row) => !q || normalize(row.name, String(row.description ?? '')).includes(q)).map((row) => {
+    if (!settings) return { ...row, path: pathFor(row, byId) };
     const { id: _key, ...count } = countById.get(row.id) ?? { id: row.id, ready_count: 0, total_count: 0, published_count: 0, idea_count: 0 };
     const amount = {
       ready: count.ready_count, unpublished: count.total_count - count.published_count, all: count.total_count, published: count.published_count,
