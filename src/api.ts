@@ -1,13 +1,18 @@
 import { QueryClient, useQuery } from '@tanstack/react-query';
 import { sha256 } from '@noble/hashes/sha2.js';
+import { invalidationGroups, matchesGroup, refreshInterval, retryAfterMs } from './queryPolicy';
 
-export const studioClient = new QueryClient({defaultOptions:{queries:{staleTime:3000,retry:1,refetchOnWindowFocus:true}}});
+export const studioClient = new QueryClient({defaultOptions:{queries:{
+  staleTime:25_000,
+  retry:(attempt, error)=>attempt<1 && (!(error instanceof ApiError) || !error.status || (error.status>=500 && error.status!==503)),
+  refetchOnWindowFocus:true,refetchIntervalInBackground:false,
+}}});
 export function invalidateStudio() { return studioClient.invalidateQueries(); }
 export class ApiError extends Error {
-  constructor(message:string, public status:number, public code?:string) { super(message); }
+  constructor(message:string, public status:number, public code?:string, public retryAfter=0) { super(message); }
 }
 const apiPath = (path:string) => path.startsWith('/api/') ? path : '/api' + (path.startsWith('/') ? path : '/'+path);
-export async function api<T=any>(path:string, options?:RequestInit):Promise<T> {
+export async function api<T=any>(path:string, options?:RequestInit, refresh=true):Promise<T> {
   const headers = new Headers(options?.headers);
   headers.set('Accept','application/json');
   if (typeof options?.body === 'string' && !headers.has('Content-Type')) headers.set('Content-Type','application/json');
@@ -19,14 +24,25 @@ export async function api<T=any>(path:string, options?:RequestInit):Promise<T> {
   }
   if (!response.ok) {
     const error = await response.json().catch(()=>({})) as {error?:string;code?:string};
-    throw new ApiError(error.error ?? 'Не удалось выполнить действие.',response.status,error.code);
+    throw new ApiError(error.error ?? 'Не удалось выполнить действие.',response.status,error.code,retryAfterMs(response.headers.get('Retry-After'),Date.now()));
   }
   const data = (response.status === 204 ? undefined : await response.json()) as T;
-  if (options?.method && !['GET','HEAD'].includes(options.method)) void invalidateStudio();
+  if (refresh && options?.method) void invalidateMutation(path, options.method);
   return data;
 }
-export function useStudio<T=any>(path:string,enabled=true,refetchInterval:number|false=5000) {
-  return useQuery({queryKey:[path],queryFn:({signal})=>api<T>(path,{signal}),enabled,refetchInterval});
+function invalidateMutation(path:string, method:string) {
+  const groups = invalidationGroups(path, method.toUpperCase());
+  if (!groups) return invalidateStudio();
+  if (groups.length) return studioClient.invalidateQueries({predicate:query=>
+    typeof query.queryKey[0] === 'string' && groups.some(group=>matchesGroup(query.queryKey[0] as string,group)),
+  });
+}
+export function useStudio<T=any>(path:string,enabled=true,interval:number|false=refreshInterval(path)) {
+  return useQuery({queryKey:[path],queryFn:({signal})=>api<T>(path,{signal}),enabled,refetchInterval:query=>{
+    const error = query.state.error;
+    if (interval === false) return false;
+    return error instanceof ApiError && error.status >= 429 ? Math.max(interval,error.retryAfter,60_000) : interval;
+  }});
 }
 export const mediaUrl = (id: string | null | undefined, preview=false) => id ? `/api/media/${encodeURIComponent(id)}${preview?'?preview=1':''}` : '';
 export function formatBytes(bytes:number) {
@@ -80,13 +96,19 @@ async function makePreview(file:File) {
     return await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,'image/webp',0.8));
   } finally { image.close(); }
 }
-const pause = (ms:number) => new Promise<void>(resolve=>setTimeout(resolve,ms));
+const pause = (ms:number, signal?:AbortSignal) => new Promise<void>((resolve,reject)=>{
+  if (signal?.aborted) { reject(signal.reason); return; }
+  const done=()=>{ signal?.removeEventListener('abort',cancel); resolve(); };
+  const cancel=()=>{ clearTimeout(timer); signal?.removeEventListener('abort',cancel); reject(signal?.reason); };
+  const timer=setTimeout(done,ms);
+  signal?.addEventListener('abort',cancel,{once:true});
+});
 async function retry<T>(action:()=>Promise<T>,signal?:AbortSignal):Promise<T> {
   for (let attempt=0;;attempt++) {
     try { return await action(); }
     catch (error) {
       if (signal?.aborted || attempt>=2 || !(error instanceof ApiError) || (error.status && error.status<500 && ![409,429].includes(error.status))) throw error;
-      await pause(error.status===429 ? 61000 : 700*(attempt+1));
+      await pause(error.status===429 ? Math.max(1000,error.retryAfter || 61_000) : 700*(attempt+1),signal);
     }
   }
 }
@@ -107,7 +129,7 @@ function sendPart(path:string, bytes:ArrayBuffer, digest:string, progress?: (loa
       let error = {};
       try { error = JSON.parse(xhr.responseText); } catch {}
       const wire = error as {error?:string;code?:string};
-      reject(new ApiError(wire.error ?? 'Ошибка загрузки части файла.',xhr.status,wire.code));
+      reject(new ApiError(wire.error ?? 'Ошибка загрузки части файла.',xhr.status,wire.code,retryAfterMs(xhr.getResponseHeader('Retry-After'),Date.now())));
     };
     xhr.send(bytes);
   });
@@ -129,14 +151,15 @@ export async function uploadOriginal(file:File, options:UploadOptions, progress?
       const path = base+'/parts/'+(++part);
       await retry(()=>sendPart(path,bytes,partHash,loaded=>progress?.(Math.min(99,Math.round((offset+loaded)/file.size*100))),signal),signal);
     }
-    const asset = await retry(()=>api<{id:string;media_type:string}>(base+'/complete',{method:'POST',body:JSON.stringify({sha256:hex(hash.clone().digest())}),signal}),signal);
+    const asset = await retry(()=>api<{id:string;media_type:string}>(base+'/complete',{method:'POST',body:JSON.stringify({sha256:hex(hash.clone().digest())}),signal},false),signal);
     progress?.(100);
     if (asset.media_type === 'image') {
       try {
         const preview = await makePreview(file);
-        if (preview?.type === 'image/webp') await api('/media/'+asset.id+'/preview',{method:'PUT',body:preview});
+        if (preview?.type === 'image/webp') await api('/media/'+asset.id+'/preview',{method:'PUT',body:preview},false);
       } catch { /* The verified original remains usable even if preview generation fails. */ }
     }
+    void invalidateMutation(base+'/complete','POST');
     return asset;
   } catch (error) {
     await api(base,{method:'DELETE'}).catch(()=>{});

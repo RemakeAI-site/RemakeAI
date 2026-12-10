@@ -36,7 +36,7 @@ export function ArchivePage() {
   const settings = useStudio<StudioSettings>("/settings");
   const categories = useStudio<Category[]>("/categories");
   const statuses = useStudio<Status[]>("/statuses");
-  const cleanup = useStudio<{ limit: number; items: Publication[] }>("/system/archive", true, 15_000);
+  const cleanup = useStudio<{ limit: number; items: Publication[] }>("/system/archive", true, false);
   const params = new URLSearchParams({ archived: "1", page: String(page), limit: "18", sort: "updated" });
   if (search) params.set("q", search);
   if (categoryId) params.set("category_id", categoryId);

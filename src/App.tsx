@@ -1,8 +1,8 @@
 import { lazy, Suspense, useEffect, useState, type ComponentType, type CSSProperties } from 'react'
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
-import { QueryClientProvider } from '@tanstack/react-query'
-import { Archive, ArrowRight, CalendarDays, ChartNoAxesCombined, Clapperboard, CloudUpload, Film, Folder, House, Layers3, Lightbulb, Menu, Plus, Search, Settings2, Sparkles, Trash2 } from 'lucide-react'
-import { mediaUrl, studioClient, useStudio } from './api'
+import { QueryClientProvider, useIsFetching } from '@tanstack/react-query'
+import { Archive, ArrowRight, CalendarDays, ChartNoAxesCombined, Clapperboard, CloudUpload, Film, Folder, House, Layers3, Lightbulb, Menu, Plus, RefreshCw, Search, Settings2, Sparkles, Trash2 } from 'lucide-react'
+import { invalidateStudio, mediaUrl, studioClient, useStudio } from './api'
 import HomePage from './content/Home'
 import { Feedback } from './content/feedback'
 import { Empty, LoadState, Modal, SearchField, type Category, type Idea, type Publication, type Settings } from './content/shared'
@@ -66,6 +66,7 @@ function GlobalSearch({close}: {close: () => void}) {
 function Shell() {
   const [modal, setModal] = useState<'create'|'search'|'menu'|null>(null)
   const [online, setOnline] = useState(navigator.onLine)
+  const refreshing = useIsFetching() > 0
   const {data: settings} = useStudio<Settings>('/settings')
   const {pathname} = useLocation()
   const zone = settings?.timezone || 'Europe/Minsk'
@@ -110,6 +111,7 @@ function Shell() {
         <span className="top-date"><CalendarDays size={15} /><span style={{textTransform:'capitalize'}}>{date}</span></span>
         <div className="topbar-controls">
           <button className="top-search" type="button" aria-label="Поиск по студии" onClick={() => setModal('search')}><Search size={16}/><span>Поиск по студии</span><kbd>Ctrl K</kbd></button>
+          <button className="btn ghost icon top-refresh" type="button" aria-label="Обновить данные" title="Обновить данные" disabled={!online || refreshing} onClick={() => void invalidateStudio()}><RefreshCw size={17} aria-hidden /></button>
           <button className="btn primary top-add" type="button" onClick={() => setModal('create')}><Plus size={17}/>Создать</button>
           <button className="btn ghost icon top-more" type="button" aria-label="Все разделы" onClick={() => setModal('menu')}><Menu size={18}/></button>
         </div>
